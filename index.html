@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GeminiCode — AI Terminal</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #0a0c0f;
+    --surface:   #111318;
+    --surface2:  #181c23;
+    --border:    #1f2530;
+    --border2:   #2a3040;
+    --gem:       #4285f4;
+    --gem2:      #34a853;
+    --gem3:      #fbbc04;
+    --gem4:      #ea4335;
+    --accent:    #4285f4;
+    --accent-glow: rgba(66,133,244,0.18);
+    --text:      #e8ecf0;
+    --text2:     #8b95a1;
+    --text3:     #4a5568;
+    --user-bg:   #151b28;
+    --ai-bg:     #111318;
+    --code-bg:   #0d1017;
+    --radius:    12px;
+    --radius-sm: 8px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TOP BAR ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.3px;
+  }
+
+  .logo-gem {
+    width: 28px; height: 28px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .logo-gem svg { width: 100%; height: 100%; }
+
+  .logo-name span { color: var(--text2); font-weight: 400; }
+
+  .header-pills {
+    display: flex; gap: 6px; align-items: center;
+  }
+
+  .pill {
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    background: var(--surface2);
+    letter-spacing: 0.5px;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: default;
+  }
+
+  .pill.active { border-color: var(--gem); color: var(--gem); background: rgba(66,133,244,0.08); }
+
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .hbtn {
+    background: none; border: 1px solid var(--border2);
+    color: var(--text2); font-size: 11px;
+    padding: 5px 12px; border-radius: var(--radius-sm);
+    cursor: pointer; font-family: 'JetBrains Mono', monospace;
+    transition: all .15s;
+  }
+  .hbtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+  .api-status {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--text2);
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text3); transition: background .3s;
+  }
+  .status-dot.connected { background: var(--gem2); box-shadow: 0 0 6px var(--gem2); }
+  .status-dot.error { background: var(--gem4); }
+
+  /* ── LAYOUT ── */
+  .layout { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── SIDEBAR ── */
+  aside {
+    width: 240px; flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-section {
+    padding: 14px 14px 6px;
+    font-size: 9px; letter-spacing: 1.5px;
+    color: var(--text3); text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .sidebar-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; font-size: 12px; color: var(--text2);
+    cursor: pointer; border-radius: 0;
+    transition: all .1s; position: relative;
+  }
+  .sidebar-item:hover { background: var(--surface2); color: var(--text); }
+  .sidebar-item.active {
+    background: var(--surface2); color: var(--text);
+  }
+  .sidebar-item.active::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 2px; background: var(--accent);
+  }
+  .sidebar-icon { font-size: 14px; width: 18px; text-align: center; }
+
+  .sidebar-new {
+    margin: 10px 14px;
+    padding: 8px 0;
+    background: var(--surface2);
+    border: 1px dashed var(--border2);
+    color: var(--text2); font-size: 11px;
+    border-radius: var(--radius-sm); cursor: pointer;
+    text-align: center; transition: all .15s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .sidebar-new:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+  .sidebar-model {
+    margin-top: auto;
+    border-top: 1px solid var(--border);
+    padding: 12px 14px;
+  }
+
+  .model-select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; padding: 7px 10px; border-radius: var(--radius-sm);
+    cursor: pointer; outline: none;
+  }
+  .model-select:focus { border-color: var(--accent); }
+
+  /* ── MAIN CHAT ── */
+  main {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    position: relative;
+  }
+
+  /* ── MESSAGES ── */
+  #messages {
+    flex: 1; overflow-y: auto; padding: 24px 0;
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-track { background: transparent; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .message-row {
+    display: flex; gap: 14px;
+    padding: 6px 28px;
+    animation: fadeUp .25s ease;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .message-row:hover { background: rgba(255,255,255,0.012); }
+
+  .msg-avatar {
+    width: 32px; height: 32px; border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0; margin-top: 2px;
+    font-family: 'Syne', sans-serif; font-weight: 700;
+  }
+
+  .msg-avatar.user-av {
+    background: linear-gradient(135deg, #1a2744, #2a3f6e);
+    border: 1px solid rgba(66,133,244,0.3);
+    color: var(--gem); font-size: 12px;
+  }
+
+  .msg-avatar.ai-av {
+    background: linear-gradient(135deg, #111b10, #1a2e18);
+    border: 1px solid rgba(52,168,83,0.3);
+    color: var(--gem2);
+  }
+
+  .msg-body { flex: 1; min-width: 0; }
+
+  .msg-header {
+    display: flex; align-items: baseline; gap: 10px;
+    margin-bottom: 6px;
+  }
+  .msg-name {
+    font-size: 12px; font-weight: 600; color: var(--text);
+    font-family: 'Syne', sans-serif;
+  }
+  .msg-time { font-size: 10px; color: var(--text3); }
+
+  .msg-content {
+    font-size: 13px; line-height: 1.75;
+    color: var(--text); word-break: break-word;
+  }
+  .msg-content p { margin-bottom: 8px; }
+  .msg-content p:last-child { margin-bottom: 0; }
+
+  .msg-content code {
+    background: var(--code-bg); border: 1px solid var(--border);
+    padding: 1px 6px; border-radius: 4px;
+    font-size: 12px; color: #7dd3fc;
+  }
+
+  .msg-content pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px;
+    overflow-x: auto; margin: 10px 0;
+  }
+  .msg-content pre code {
+    background: none; border: none; padding: 0; color: #a8d8a8;
+    font-size: 12px; line-height: 1.6;
+  }
+
+  .msg-image {
+    margin-top: 10px;
+    max-width: 360px; max-height: 280px;
+    border-radius: var(--radius); border: 1px solid var(--border2);
+    object-fit: cover; display: block;
+  }
+
+  /* Tool-style badge */
+  .msg-tool {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 4px 10px;
+    font-size: 11px; color: var(--text2); margin-bottom: 8px;
+  }
+  .msg-tool-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gem2); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Typing indicator */
+  .typing-row { padding: 6px 28px; display: flex; gap: 14px; }
+  .typing-dots {
+    display: flex; align-items: center; gap: 5px;
+    padding: 10px 14px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); width: fit-content;
+  }
+  .typing-dot {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--text3);
+    animation: bounce .8s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: .15s; }
+  .typing-dot:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-5px)} }
+
+  /* ── WELCOME ── */
+  .welcome {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    flex: 1; padding: 40px; text-align: center;
+    gap: 16px;
+  }
+  .welcome-gem { font-size: 52px; margin-bottom: 4px; }
+  .welcome-title {
+    font-family: 'Syne', sans-serif; font-size: 26px;
+    font-weight: 800; letter-spacing: -0.5px;
+  }
+  .welcome-title span { color: var(--gem); }
+  .welcome-sub { color: var(--text2); font-size: 13px; max-width: 380px; line-height: 1.7; }
+
+  .welcome-chips {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-top: 8px; max-width: 480px;
+  }
+  .chip {
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text2); font-size: 11px; padding: 7px 14px;
+    border-radius: 20px; cursor: pointer; transition: all .15s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+  /* ── INPUT AREA ── */
+  .input-area {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    padding: 14px 20px 16px;
+    flex-shrink: 0;
+  }
+
+  /* Image preview strip */
+  #img-preview-strip {
+    display: flex; gap: 8px; margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .img-thumb-wrap {
+    position: relative; width: 60px; height: 60px;
+  }
+  .img-thumb {
+    width: 60px; height: 60px; object-fit: cover;
+    border-radius: var(--radius-sm); border: 1px solid var(--border2);
+  }
+  .img-remove {
+    position: absolute; top: -5px; right: -5px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--gem4); color: #fff; border: none;
+    font-size: 9px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1;
+  }
+
+  .input-box {
+    display: flex; align-items: flex-end; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 10px 12px;
+    transition: border-color .2s;
+  }
+  .input-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+
+  .input-actions-left { display: flex; gap: 4px; }
+
+  .ia-btn {
+    background: none; border: none; color: var(--text3); cursor: pointer;
+    padding: 5px; border-radius: 6px; font-size: 16px; line-height: 1;
+    transition: all .1s;
+  }
+  .ia-btn:hover { color: var(--text2); background: var(--border); }
+
+  #chat-input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text); font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; resize: none; max-height: 160px; min-height: 22px;
+    line-height: 1.6; overflow-y: auto;
+  }
+  #chat-input::placeholder { color: var(--text3); }
+  #chat-input::-webkit-scrollbar { width: 3px; }
+  #chat-input::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  #send-btn {
+    background: var(--accent); border: none; color: #fff;
+    width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
+    font-size: 15px; display: flex; align-items: center; justify-content: center;
+    transition: all .15s; flex-shrink: 0; align-self: flex-end;
+  }
+  #send-btn:hover { background: #5a95f5; transform: scale(1.05); }
+  #send-btn:disabled { background: var(--border2); cursor: not-allowed; transform: none; }
+
+  .input-meta {
+    display: flex; justify-content: space-between;
+    margin-top: 8px; font-size: 10px; color: var(--text3);
+    padding: 0 4px;
+  }
+
+  /* ── API KEY MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    z-index: 100; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 16px; padding: 32px; width: 420px; max-width: 90vw;
+    animation: fadeUp .25s ease;
+  }
+  .modal h2 {
+    font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .modal p { color: var(--text2); font-size: 12px; line-height: 1.7; margin-bottom: 20px; }
+  .modal input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; padding: 11px 14px; border-radius: var(--radius-sm);
+    outline: none; margin-bottom: 14px; transition: border-color .2s;
+  }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btn {
+    flex: 1; padding: 10px; border-radius: var(--radius-sm); border: none;
+    cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    font-weight: 600; transition: all .15s;
+  }
+  .modal-btn.primary { background: var(--accent); color: #fff; }
+  .modal-btn.primary:hover { background: #5a95f5; }
+  .modal-btn.secondary { background: var(--surface2); border: 1px solid var(--border2); color: var(--text2); }
+
+  .gem-label {
+    font-size: 10px; color: var(--text3); margin-bottom: 5px;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  /* ── HIDDEN FILE INPUT ── */
+  #file-input { display: none; }
+
+  /* ── SCROLLBAR GLOBAL ── */
+  * { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+
+  /* Mobile */
+  @media(max-width:640px){
+    aside { display: none; }
+    .message-row, .typing-row { padding: 6px 14px; }
+    .welcome { padding: 24px 16px; }
+    .input-area { padding: 10px 12px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay" id="api-modal">
+  <div class="modal">
+    <h2>🔑 Connect Gemini API</h2>
+    <p>Enter your Google Gemini API key to start chatting. Your key stays in your browser only — never sent to any server except Google's.</p>
+    <div class="gem-label">API Key</div>
+    <input type="password" id="api-key-input" placeholder="AIza..." autocomplete="off"/>
+    <div class="modal-btns">
+      <button class="modal-btn primary" onclick="saveApiKey()">Connect →</button>
+      <button class="modal-btn secondary" onclick="closeModal()">Use Demo</button>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-gem">
+      <svg viewBox="0 0 28 28" fill="none">
+        <polygon points="14,2 25,8 25,20 14,26 3,20 3,8" fill="none" stroke="#4285f4" stroke-width="1.5"/>
+        <polygon points="14,6 22,10 22,18 14,22 6,18 6,10" fill="rgba(66,133,244,0.12)"/>
+        <polygon points="14,10 18,12.5 18,17.5 14,20 10,17.5 10,12.5" fill="rgba(66,133,244,0.25)"/>
+        <circle cx="14" cy="14" r="2" fill="#4285f4"/>
+      </svg>
+    </div>
+    <div class="logo-name">GeminiCode <span>/ AI Terminal</span></div>
+  </div>
+  <div class="header-pills">
+    <div class="pill active">Chat</div>
+    <div class="pill">Vision</div>
+  </div>
+  <div class="header-actions">
+    <div class="api-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">Disconnected</span>
+    </div>
+    <button class="hbtn" onclick="document.getElementById('api-modal').style.display='flex'">⚙ API Key</button>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside>
+    <button class="sidebar-new" onclick="clearChat()">＋  New Chat</button>
+    <div class="sidebar-section">Recent</div>
+    <div class="sidebar-item active">
+      <span class="sidebar-icon">💬</span>
+      <span>Current Session</span>
+    </div>
+    <div class="sidebar-item">
+      <span class="sidebar-icon">🖼</span>
+      <span>Image Analysis</span>
+    </div>
+    <div class="sidebar-item">
+      <span class="sidebar-icon">🔍</span>
+      <span>Code Review</span>
+    </div>
+
+    <div class="sidebar-section" style="margin-top:8px;">Capabilities</div>
+    <div class="sidebar-item">
+      <span class="sidebar-icon">✦</span>
+      <span>Text Chat</span>
+    </div>
+    <div class="sidebar-item">
+      <span class="sidebar-icon">👁</span>
+      <span>Image Vision</span>
+    </div>
+    <div class="sidebar-item">
+      <span class="sidebar-icon">⚡</span>
+      <span>Multi-turn Memory</span>
+    </div>
+
+    <div class="sidebar-model">
+      <div class="gem-label">Model</div>
+      <select class="model-select" id="model-select">
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        <option value="gemini-1.5-pro">gemini-1.5-pro</option>
+        <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+      </select>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <div id="messages">
+      <!-- Welcome screen shown initially -->
+      <div class="welcome" id="welcome-screen">
+        <div class="welcome-gem">◆</div>
+        <div class="welcome-title">Hello, <span>how can I help?</span></div>
+        <div class="welcome-sub">Powered by Google Gemini. Send text, upload images, and get intelligent responses — all in your browser.</div>
+        <div class="welcome-chips">
+          <div class="chip" onclick="sendChip('Explain quantum computing simply')">Explain quantum computing</div>
+          <div class="chip" onclick="sendChip('Write a Python function to reverse a linked list')">Linked list reversal</div>
+          <div class="chip" onclick="sendChip('What are the best practices for REST API design?')">REST API best practices</div>
+          <div class="chip" onclick="sendChip('Describe what you see in an image')">Analyze an image →</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INPUT -->
+    <div class="input-area">
+      <div id="img-preview-strip"></div>
+      <div class="input-box">
+        <div class="input-actions-left">
+          <button class="ia-btn" title="Upload image" onclick="document.getElementById('file-input').click()">📎</button>
+          <button class="ia-btn" title="Clear images" onclick="clearImages()" id="clear-img-btn" style="display:none;">✕</button>
+        </div>
+        <textarea id="chat-input" placeholder="Message GeminiCode..." rows="1"
+          onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button id="send-btn" onclick="sendMessage()" title="Send (Enter)">↑</button>
+      </div>
+      <div class="input-meta">
+        <span id="token-hint">Gemini 2.0 Flash · Multimodal</span>
+        <span>Enter ↵ send · Shift+Enter new line</span>
+      </div>
+    </div>
+    <input type="file" id="file-input" accept="image/*" multiple onchange="handleImages(event)"/>
+  </main>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let apiKey = localStorage.getItem('gemini_api_key') || '';
+let history = [];           // [{role,parts}] for Gemini API
+let pendingImages = [];     // [{base64, mimeType, previewUrl}]
+let isTyping = false;
+
+// ─── INIT ────────────────────────────────────────────────
+(function init() {
+  if (apiKey) {
+    document.getElementById('api-modal').style.display = 'none';
+    setConnected(true);
+  }
+})();
+
+// ─── API KEY ─────────────────────────────────────────────
+function saveApiKey() {
+  const k = document.getElementById('api-key-input').value.trim();
+  if (!k) { alert('Please enter a valid API key.'); return; }
+  apiKey = k;
+  localStorage.setItem('gemini_api_key', k);
+  document.getElementById('api-modal').style.display = 'none';
+  setConnected(true);
+}
+function closeModal() {
+  document.getElementById('api-modal').style.display = 'none';
+}
+function setConnected(ok) {
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  if (ok) { dot.className='status-dot connected'; txt.textContent='Connected'; }
+  else     { dot.className='status-dot error';     txt.textContent='API Error'; }
+}
+
+// ─── CHAT INPUT ──────────────────────────────────────────
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+function sendChip(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+// ─── IMAGES ──────────────────────────────────────────────
+function handleImages(event) {
+  const files = Array.from(event.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const dataUrl = e.target.result;
+      const base64 = dataUrl.split(',')[1];
+      pendingImages.push({ base64, mimeType: file.type, previewUrl: dataUrl, name: file.name });
+      renderPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+function renderPreviews() {
+  const strip = document.getElementById('img-preview-strip');
+  strip.innerHTML = '';
+  document.getElementById('clear-img-btn').style.display = pendingImages.length ? 'flex' : 'none';
+  pendingImages.forEach((img, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'img-thumb-wrap';
+    wrap.innerHTML = `<img class="img-thumb" src="${img.previewUrl}"/>
+      <button class="img-remove" onclick="removeImage(${i})">×</button>`;
+    strip.appendChild(wrap);
+  });
+}
+function removeImage(i) { pendingImages.splice(i,1); renderPreviews(); }
+function clearImages() { pendingImages = []; renderPreviews(); }
+
+// ─── SEND MESSAGE ────────────────────────────────────────
+async function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text  = input.value.trim();
+  if (!text && pendingImages.length === 0) return;
+  if (isTyping) return;
+
+  // Hide welcome
+  const ws = document.getElementById('welcome-screen');
+  if (ws) ws.remove();
+
+  // Render user message
+  const userContent = { text, images: [...pendingImages] };
+  appendUserMessage(userContent);
+
+  // Build Gemini parts
+  const parts = [];
+  pendingImages.forEach(img => {
+    parts.push({ inline_data: { mime_type: img.mimeType, data: img.base64 } });
+  });
+  if (text) parts.push({ text });
+
+  // Add to history
+  history.push({ role: 'user', parts });
+
+  // Clear input
+  input.value = '';
+  input.style.height = 'auto';
+  clearImages();
+
+  // Show typing
+  showTyping();
+  isTyping = true;
+  document.getElementById('send-btn').disabled = true;
+
+  // Call API
+  try {
+    const reply = await callGemini();
+    removeTyping();
+    appendAIMessage(reply);
+    history.push({ role: 'model', parts: [{ text: reply }] });
+  } catch(err) {
+    removeTyping();
+    appendAIMessage(`⚠ Error: ${err.message}`);
+    setConnected(false);
+  }
+
+  isTyping = false;
+  document.getElementById('send-btn').disabled = false;
+}
+
+// ─── GEMINI API CALL ──────────────────────────────────────
+async function callGemini() {
+  if (!apiKey) throw new Error('No API key set. Click ⚙ API Key to configure.');
+  const model = document.getElementById('model-select').value;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+  const body = {
+    contents: history,
+    generationConfig: { temperature: 0.8, maxOutputTokens: 2048 }
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    const msg = errData?.error?.message || `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('Empty response from Gemini.');
+  setConnected(true);
+  return text;
+}
+
+// ─── RENDER MESSAGES ─────────────────────────────────────
+function getTime() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function appendUserMessage({ text, images }) {
+  const div = document.createElement('div');
+  div.className = 'message-row';
+
+  let imgHtml = images.map(img =>
+    `<img class="msg-image" src="${img.previewUrl}" alt="${img.name}"/>`
+  ).join('');
+
+  div.innerHTML = `
+    <div class="msg-avatar user-av">U</div>
+    <div class="msg-body">
+      <div class="msg-header">
+        <span class="msg-name">You</span>
+        <span class="msg-time">${getTime()}</span>
+      </div>
+      <div class="msg-content">
+        ${imgHtml}
+        ${text ? `<p>${escapeHtml(text)}</p>` : ''}
+      </div>
+    </div>`;
+  document.getElementById('messages').appendChild(div);
+  scrollBottom();
+}
+
+function appendAIMessage(text) {
+  const div = document.createElement('div');
+  div.className = 'message-row';
+
+  div.innerHTML = `
+    <div class="msg-avatar ai-av">G</div>
+    <div class="msg-body">
+      <div class="msg-header">
+        <span class="msg-name">Gemini</span>
+        <span class="msg-time">${getTime()}</span>
+      </div>
+      <div class="msg-content">${formatMarkdown(text)}</div>
+    </div>`;
+  document.getElementById('messages').appendChild(div);
+  scrollBottom();
+}
+
+function showTyping() {
+  const div = document.createElement('div');
+  div.className = 'typing-row'; div.id = 'typing-indicator';
+  div.innerHTML = `
+    <div class="msg-avatar ai-av">G</div>
+    <div class="typing-dots">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+  document.getElementById('messages').appendChild(div);
+  scrollBottom();
+}
+function removeTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+// ─── UTILITIES ───────────────────────────────────────────
+function scrollBottom() {
+  const m = document.getElementById('messages');
+  setTimeout(() => m.scrollTop = m.scrollHeight, 50);
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br/>');
+}
+
+function formatMarkdown(text) {
+  // Code blocks
+  text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+    `<pre><code class="lang-${lang}">${escapeCode(code.trim())}</code></pre>`);
+  // Inline code
+  text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Bold
+  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  // Headers
+  text = text.replace(/^### (.+)$/gm, '<p><strong>$1</strong></p>');
+  text = text.replace(/^## (.+)$/gm,  '<p><strong style="font-size:14px;color:var(--text)">$1</strong></p>');
+  // Bullets
+  text = text.replace(/^[\-\*] (.+)$/gm, '<p>· $1</p>');
+  // Numbered
+  text = text.replace(/^\d+\. (.+)$/gm, (m, c, o) => `<p>${m.match(/^\d+/)[0]}. ${c}</p>`);
+  // Newlines
+  text = text.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br/>');
+  return `<p>${text}</p>`;
+}
+
+function escapeCode(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function clearChat() {
+  history = [];
+  const m = document.getElementById('messages');
+  m.innerHTML = '';
+  const ws = document.createElement('div');
+  ws.className = 'welcome'; ws.id = 'welcome-screen';
+  ws.innerHTML = `
+    <div class="welcome-gem">◆</div>
+    <div class="welcome-title">Hello, <span>how can I help?</span></div>
+    <div class="welcome-sub">Powered by Google Gemini. Send text, upload images, and get intelligent responses — all in your browser.</div>
+    <div class="welcome-chips">
+      <div class="chip" onclick="sendChip('Explain quantum computing simply')">Explain quantum computing</div>
+      <div class="chip" onclick="sendChip('Write a Python function to reverse a linked list')">Linked list reversal</div>
+      <div class="chip" onclick="sendChip('What are the best practices for REST API design?')">REST API best practices</div>
+      <div class="chip" onclick="sendChip('Describe what you see in an image')">Analyze an image →</div>
+    </div>`;
+  m.appendChild(ws);
+}
+</script>
+</body>
+</html>
